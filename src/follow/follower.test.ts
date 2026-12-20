@@ -3,19 +3,22 @@ import { buildTemplate } from '../score/template';
 import type { Score } from '../score/types';
 import { Follower, type LiveFrame } from './follower';
 
-// Her ölçüsü farklı bir akor olan yapay bir nota: 16 ölçü, 4/4, 60 bpm.
+// Her vuruşta (tekrarsız, sözde rastgele) farklı bir akor çalan yapay nota: 16 ölçü, 4/4, 60 bpm.
 const CHORDS = [[60, 64, 67], [62, 65, 69], [64, 67, 71], [65, 69, 72], [67, 71, 74], [69, 72, 76], [57, 60, 64], [59, 62, 65]];
+let seed = 7;
+const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+const SEQ = Array.from({ length: 64 }, () => Math.floor(rnd() * 8));
 const score: Score = {
   version: 1, title: 'test', tempo: 60, pages: [{ image: 'p' }],
   measures: Array.from({ length: 16 }, (_, i) => ({
     n: i + 1, page: 0, box: [0, 0, 1, 1] as [number, number, number, number], beats: 4, start: i * 4,
-    notes: [0, 1, 2, 3].flatMap(b => CHORDS[(i * 3 + b) % 8].map(midi => ({ t: b, d: 1, midi }))),
+    notes: [0, 1, 2, 3].flatMap(b => CHORDS[SEQ[i * 4 + b]].map(midi => ({ t: b, d: 1, midi }))),
   })),
 };
 const FS = 0.05;
 const tpl = buildTemplate(score, FS);
-const asLive = (i: number): LiveFrame => ({ chroma: tpl.chroma[i], voiced: !tpl.silent[i] });
-const silence: LiveFrame = { chroma: new Float32Array(12), voiced: false };
+const asLive = (i: number): LiveFrame => ({ pitch: tpl.pitch[i], attack: tpl.attack[i], voiced: !tpl.silent[i] });
+const silence: LiveFrame = { pitch: new Float32Array(61), attack: new Float32Array(61), voiced: false };
 
 describe('Follower', () => {
   it('şablonun kendisi verilince konum doğru ilerler', () => {

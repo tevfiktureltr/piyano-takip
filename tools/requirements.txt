@@ -1,2 +1,4 @@
 music21
 pytest
+mido
+numpy

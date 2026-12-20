@@ -1,17 +1,22 @@
-// Mikrofon sesinden kare kare perde özellikleri (kroma) çıkarır.
+// Mikrofon sesinden kare kare perde özellikleri çıkarır.
 // Her HOP örnekte bir, son N örneklik pencereden bir kare üretilir.
 
 export const N = 4096;
 export const HOP = 2048;
-const MIN_HZ = 60;
-const MAX_HZ = 5000;
+/** Yarım ses özelliğinin kapsadığı MIDI aralığı (Do2–Do7). */
+export const PITCH_LO = 36;
+export const PITCH_HI = 96;
+export const PITCHES = PITCH_HI - PITCH_LO + 1;
 const SILENCE_RMS = 0.004;
+const ONSET_MIN = 0.5; // yarım ses akısının "yeni basılan tuş" sayılma eşiği (log birimi)
 
 export type Frame = {
   chroma: Float32Array; // 12 perde sınıfı, birim uzunlukta (sessizse sıfır)
-  onset: number; // yeni basılan tuşların gücü (spektral akı)
+  pitch: Float32Array; // PITCHES boyutlu yarım ses enerjisi, birim uzunlukta (sessizse sıfır)
+  attack: Float32Array; // yeni basılan yarım sesler, birim uzunlukta (yoksa sıfır)
+  onset: number; // toplam spektral akı
   rms: number;
-  voiced: boolean; // sessizlik eşiğinin üstünde mi
+  voiced: boolean;
   time: number; // saniye, ilk örnekten itibaren
 };
 
@@ -50,26 +55,35 @@ function fftInPlace(re: Float64Array, im: Float64Array) {
   }
 }
 
+function normalize(v: Float32Array): boolean {
+  let s = 0;
+  for (const x of v) s += x * x;
+  if (s <= 0) return false;
+  const k = 1 / Math.sqrt(s);
+  for (let i = 0; i < v.length; i++) v[i] *= k;
+  return true;
+}
+
 export class FeatureExtractor {
   readonly frameSec: number;
   private buf = new Float32Array(N);
-  private filled = 0; // HOP içinde biriken yeni örnek
+  private filled = 0;
   private total = 0;
   private win = new Float64Array(N);
   private re = new Float64Array(N);
   private im = new Float64Array(N);
-  private binPc: Int8Array; // her FFT kutusunun perde sınıfı (-1: kullanılmaz)
+  private binPitch: Int16Array; // her FFT kutusunun MIDI perdesi (-1: kullanılmaz)
   private prevLog: Float64Array;
+  private prevPitch = new Float32Array(PITCHES);
 
   constructor(readonly sampleRate: number) {
     this.frameSec = HOP / sampleRate;
     for (let i = 0; i < N; i++) this.win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
-    this.binPc = new Int8Array(N / 2).fill(-1);
+    this.binPitch = new Int16Array(N / 2).fill(-1);
     for (let k = 1; k < N / 2; k++) {
       const f = (k * sampleRate) / N;
-      if (f < MIN_HZ || f > MAX_HZ) continue;
       const midi = Math.round(69 + 12 * Math.log2(f / 440));
-      this.binPc[k] = ((midi % 12) + 12) % 12;
+      if (midi >= PITCH_LO - 1 && midi <= PITCH_HI) this.binPitch[k] = midi;
     }
     this.prevLog = new Float64Array(N / 2);
   }
@@ -102,7 +116,8 @@ export class FeatureExtractor {
     }
     const rms = Math.sqrt(sq / N);
     fftInPlace(re, im);
-    const chroma = new Float32Array(12);
+    // Yarım ses başına en güçlü kutunun genliği (kutular arası sızmayı azaltır).
+    const peak = new Float32Array(PITCHES);
     let flux = 0;
     for (let k = 1; k < N / 2; k++) {
       const mag = Math.hypot(re[k], im[k]) / N;
@@ -110,15 +125,33 @@ export class FeatureExtractor {
       const d = lg - this.prevLog[k];
       if (d > 0) flux += d;
       this.prevLog[k] = lg;
-      const pc = this.binPc[k];
-      if (pc >= 0) chroma[pc] += lg;
+      const m = this.binPitch[k];
+      if (m >= PITCH_LO) {
+        const p = m - PITCH_LO;
+        if (mag > peak[p]) peak[p] = mag;
+      }
     }
+    const pitch = new Float32Array(PITCHES);
+    const attack = new Float32Array(PITCHES);
+    const chroma = new Float32Array(12);
+    for (let p = 0; p < PITCHES; p++) {
+      const lg = Math.log1p(1000 * peak[p]);
+      pitch[p] = lg;
+      chroma[(PITCH_LO + p) % 12] += lg;
+      const d = lg - this.prevPitch[p];
+      attack[p] = d > ONSET_MIN ? d : 0;
+    }
+    this.prevPitch.set(pitch);
     const voiced = rms > SILENCE_RMS;
-    let norm = 0;
-    for (const v of chroma) norm += v * v;
-    norm = Math.sqrt(norm);
-    if (voiced && norm > 0) for (let p = 0; p < 12; p++) chroma[p] /= norm;
-    else chroma.fill(0);
-    return { chroma, onset: flux, rms, voiced, time: this.total / this.sampleRate };
+    if (!voiced) {
+      pitch.fill(0);
+      chroma.fill(0);
+      attack.fill(0);
+    } else {
+      normalize(pitch);
+      normalize(chroma);
+      normalize(attack);
+    }
+    return { chroma, pitch, attack, onset: flux, rms, voiced, time: this.total / this.sampleRate };
   }
 }

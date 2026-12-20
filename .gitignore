@@ -4,3 +4,4 @@ dist/
 *.zip
 test/fixtures/
 test-results/
+test/*.local.test.ts

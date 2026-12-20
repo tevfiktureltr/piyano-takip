@@ -4,26 +4,39 @@
 // Her canlı kare, notada 0, 1 ya da 2 kare ilerlemeyi gerektirir; bu sayede
 // piyanist yarı tempodan çift tempoya kadar her hızda takip edilir. Bütün yollar
 // aynı sayıda canlı kare içerdiği için birikmiş maliyetler doğrudan karşılaştırılabilir.
-// Unutma katsayısı eski kanıtın etkisini azaltır; böylece takip hatadan toparlanabilir.
+// Unutma katsayısı eski kanıtın etkisini azaltır; pencere içinde cezalı "atlama"
+// geçişi de takibin bir yere yanlışlıkla takılırsa toparlanmasını sağlar.
 import type { Template } from '../score/template';
 
-export type LiveFrame = { chroma: Float32Array; voiced: boolean };
+export type LiveFrame = { pitch: Float32Array; attack: Float32Array; voiced: boolean };
 export type Position = { beat: number; confidence: number };
 
 export type FollowerOptions = {
-  windowSec: number; // konumun etrafında aranan alan (ileri ve geri)
+  backSec: number; // konumun gerisinde aranan alan
+  aheadSec: number; // konumun ilerisinde aranan alan
   forget: number; // kare başına unutma katsayısı
   stayPenalty: number; // notada ilerlememenin ek maliyeti
   skipPenalty: number; // 2 kare birden ilerlemenin ek maliyeti
+  jumpPenalty: number; // başka bir yere atlamanın maliyeti
+  jumpBackSec: number; // atlanabilecek en geri nokta
+  jumpAheadSec: number; // atlanabilecek en ileri nokta
+  restLookSec: number; // sessizlikte, bu kadar ileride es varsa duraklama sayılmaz
   backHoldFrames: number; // geri gitmeyi kabul etmeden önce beklenecek kare
+  attackWeight: number; // nota başlangıcı eşleşmesinin maliyetteki payı
 };
 
 export const DEFAULTS: FollowerOptions = {
-  windowSec: 8,
-  forget: 0.97,
+  backSec: 4,
+  aheadSec: 6,
+  forget: 0.985,
   stayPenalty: 0.06,
   skipPenalty: 0.06,
+  jumpPenalty: 4,
+  jumpBackSec: 3,
+  jumpAheadSec: 2,
+  restLookSec: 2,
   backHoldFrames: 15,
+  attackWeight: 0.35,
 };
 
 export class Follower {
@@ -36,14 +49,22 @@ export class Follower {
   private behind = 0;
   private recentCost = 0.5;
   private opt: FollowerOptions;
-  private W: number;
+  private back: number;
+  private ahead: number;
+  private restLook: number;
+  private jumpBack: number;
+  private jumpAhead: number;
 
   constructor(private tpl: Template, opt: Partial<FollowerOptions> = {}) {
     this.opt = { ...DEFAULTS, ...opt };
     const n = tpl.chroma.length;
     this.D = new Float64Array(n);
     this.next = new Float64Array(n);
-    this.W = Math.round(this.opt.windowSec / tpl.frameSec);
+    this.back = Math.round(this.opt.backSec / tpl.frameSec);
+    this.ahead = Math.round(this.opt.aheadSec / tpl.frameSec);
+    this.restLook = Math.round(this.opt.restLookSec / tpl.frameSec);
+    this.jumpBack = Math.round(this.opt.jumpBackSec / tpl.frameSec);
+    this.jumpAhead = Math.round(this.opt.jumpAheadSec / tpl.frameSec);
     this.reset(0);
   }
 
@@ -62,38 +83,48 @@ export class Follower {
 
   private setWindow() {
     const n = this.tpl.chroma.length;
-    this.lo = Math.max(0, this.best - this.W);
-    this.hi = Math.min(n - 1, this.best + this.W);
+    this.lo = Math.max(0, this.best - this.back);
+    this.hi = Math.min(n - 1, this.best + this.ahead);
   }
 
   private cost(x: LiveFrame, j: number): number {
     const silentHere = this.tpl.silent[j] === 1;
     if (!x.voiced) return silentHere ? 0 : 1;
     if (silentHere) return 0.8;
-    const t = this.tpl.chroma[j];
-    let dot = 0;
-    for (let p = 0; p < 12; p++) dot += x.chroma[p] * t[p];
-    return 1 - dot;
+    const sim = dot(x.pitch, this.tpl.pitch[j]);
+    const ta = this.tpl.attack[j];
+    const liveHit = hasAny(x.attack);
+    const tplHit = hasAny(ta);
+    // İkisinde de yeni nota yoksa ritim uyumlu sayılır; yalnız birinde varsa uyumsuz.
+    const att = liveHit && tplHit ? dot(x.attack, ta) : liveHit === tplHit ? 1 : 0;
+    const w = this.opt.attackWeight;
+    return 1 - ((1 - w) * sim + w * att);
+  }
+
+  private restAhead(): boolean {
+    const { silent } = this.tpl;
+    const end = Math.min(silent.length, this.best + this.restLook);
+    for (let j = this.best; j < end; j++) if (silent[j]) return true;
+    return false;
   }
 
   update(x: LiveFrame): Position {
-    // Piyanist susuyorsa ve notada es yoksa bu bir duraklamadır: konum beklenir.
-    if (!x.voiced && this.tpl.silent[this.best] !== 1) return this.position();
+    // Piyanist susuyor ve notada yakında es yoksa bu bir duraklamadır: konum beklenir.
+    if (!x.voiced && !this.restAhead()) return this.position();
 
-    const { D, next, opt } = this;
-    const { lo, hi } = this;
-    const newHi = Math.min(this.tpl.chroma.length - 1, hi + 2);
+    const { D, next, opt, lo, hi } = this;
+    let minPrev = Infinity;
+    for (let j = lo; j <= hi; j++) if (D[j] < minPrev) minPrev = D[j];
+    const jump = minPrev + opt.jumpPenalty;
+
     let minV = Infinity;
     let minJ = this.best;
-    for (let j = lo; j <= newHi; j++) {
+    for (let j = lo; j <= hi; j++) {
       const stay = D[j] + opt.stayPenalty;
-      const step = j >= 1 ? D[j - 1] : Infinity;
-      const skip = j >= 2 ? D[j - 2] + opt.skipPenalty : Infinity;
-      const prev = Math.min(stay, step, skip);
-      if (prev === Infinity) {
-        next[j] = Infinity;
-        continue;
-      }
+      const step = j - 1 >= lo ? D[j - 1] : Infinity;
+      const skip = j - 2 >= lo ? D[j - 2] + opt.skipPenalty : Infinity;
+      const canJump = j >= this.best - this.jumpBack && j <= this.best + this.jumpAhead;
+      const prev = Math.min(stay, step, skip, canJump ? jump : Infinity);
       const v = opt.forget * prev + this.cost(x, j);
       next[j] = v;
       if (v < minV) {
@@ -101,17 +132,14 @@ export class Follower {
         minJ = j;
       }
     }
-    // Pencere dışı hücreleri temizle ve yeni değerleri yaz.
-    for (let j = lo; j <= newHi; j++) D[j] = next[j];
     // Değerleri küçük tut (karşılaştırma göreli).
-    if (Number.isFinite(minV)) for (let j = lo; j <= newHi; j++) D[j] -= minV;
+    for (let j = lo; j <= hi; j++) D[j] = next[j] - minV;
 
+    // Pencereyi yeni konuma kaydır; dışarıda kalanları sil.
     this.best = minJ;
-    const oldLo = this.lo;
-    const oldHi = newHi;
     this.setWindow();
-    for (let j = oldLo; j < this.lo; j++) D[j] = Infinity;
-    for (let j = this.hi + 1; j <= oldHi; j++) D[j] = Infinity;
+    for (let j = lo; j < this.lo; j++) D[j] = Infinity;
+    for (let j = this.hi + 1; j <= hi; j++) D[j] = Infinity;
 
     this.recentCost = 0.9 * this.recentCost + 0.1 * this.cost(x, minJ);
 
@@ -132,4 +160,15 @@ export class Follower {
       confidence: Math.max(0, Math.min(1, 1 - this.recentCost)),
     };
   }
+}
+
+function dot(a: Float32Array, b: Float32Array): number {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+  return s;
+}
+
+function hasAny(v: Float32Array): boolean {
+  for (let i = 0; i < v.length; i++) if (v[i] !== 0) return true;
+  return false;
 }

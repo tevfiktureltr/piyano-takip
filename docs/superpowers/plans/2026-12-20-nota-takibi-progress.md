@@ -5,3 +5,8 @@ Görev 2: tamamlandı (pytest tools → 4 passed; paket data/i-have-nothing.zip,
 Görev 3: tamamlandı (vitest src/audio → 5 passed)
 Görev 4: tamamlandı (vitest src/score → 4 passed). Karar: score.json tipleri src/score/types.ts'te; measureAtBeat yerine measureIndexAt (dizin döner) — UI dizinle çalışıyor.
 Görev 5: tamamlandı (vitest src/follow → 6 passed). Karar: Dixon OLTW yerine pencereli soldan sağa DTW/Viterbi (adım 0/1/2, unutma katsayısı) — daha basit, aynı tempo aralığını kapsıyor; sentez testleri yetersiz kalırsa değiştirilir.
+Görev 6: tamamlandı (tools/synth_tests.py → 8 senaryo; vitest test/eval.test.ts → 8 passed: ±1 ölçü %99,9–100, tam ölçü %94,8–97,4, medyan gecikme ≤0,09 s, yarım çevirme son ölçüden ≥4 s önce)
+Karar: Kroma (12 boyut) yerine Do2–Do7 yarım ses özelliği (61 boyut) + nota başlangıcı (attack) eşleşmesi — bu şarkıda sağ el arpeji sabit, akorları yalnız bas ayırıyor; kroma ile yavaş kayıtta takip öne kaçıyordu (%31). Yanlışsa maliyeti: gerçek piyanoda akort/oda farkına daha duyarlı olabilir; "room" senaryosu (1,2 s yankı, 25 sent akort kayması) bunu sınıyor ve geçiyor.
+Karar: Pencere içinde cezalı atlama (geri 3 s, ileri 2 s), unutma 0,985 — 5. ölçüdeki es ve benzer ölçüler (41–42, 44/46) yüzünden takılma/öne sıçrama vardı. Yanlışsa maliyeti: 2 s'den uzun atlanan pasajlarda otomatik toparlanma yok, dokunarak düzeltme gerekir.
+Karar: Sessizlikte, 2 s içinde notada es varsa duraklama sayılmaz (es ölçüleri için).
+Karar: Sayfa çevirme "son satıra gelince" yerine yarım sayfa çevirme (alt yarıya geçince üst yarıya sonraki sayfa gelir) — vokal kaydında son satır kuralı yalnız 0,1 s önce tetikleniyordu. Yanlışsa maliyeti: Tevfik tam sayfa çevirmeyi tercih ederse arayüzde küçük bir değişiklik.
