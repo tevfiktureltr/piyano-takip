@@ -13,6 +13,7 @@ export function mountApp(root: HTMLElement) {
         <header class="lib-head">
           <h1>Piyano Takip</h1>
           <p>Piyanoyu dinler, notada çaldığınız yeri işaretler ve sayfayı kendisi çevirir.</p>
+          <p class="lib-version">V:${__APP_VERSION__}</p>
         </header>
         <section class="lib-body">
           <ul class="scores" id="scores"></ul>

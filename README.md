@@ -35,3 +35,7 @@ npx vite preview --port 4173 & npm run e2e   # arayüz testi (Playwright, sahte 
 Takip testleri için sentez kayıtları: `python tools/synth_tests.py data/<eser>/score.json data/<eser>/score.mxl test/fixtures` (FluidSynth ve FluidR3_GM ses kümesi gerekir).
 
 Tasarım: `docs/superpowers/specs/`, plan ve ilerleme kaydı: `docs/superpowers/plans/`.
+
+## Sürüm
+
+Kullanıcıya gösterilen sürüm `package.json` içindeki `appVersion` alanıdır (V:0.05 gibi); her yayında 0.01 artırılır. Yeni sürüm uyarısı ise derlemenin git kimliğine bakar, bu yüzden numara artırılmasa da çalışır.

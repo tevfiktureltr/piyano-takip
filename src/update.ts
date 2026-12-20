@@ -9,8 +9,8 @@ export function watchForUpdate(onNew: (version: string) => void) {
     try {
       const r = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) return;
-      const { version } = (await r.json()) as { version: string };
-      if (version && version !== __APP_VERSION__) {
+      const { version, build } = (await r.json()) as { version: string; build: string };
+      if (build && build !== __APP_BUILD__) {
         told = true;
         onNew(version);
       }

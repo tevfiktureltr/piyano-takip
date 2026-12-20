@@ -15,7 +15,7 @@ watchForUpdate(version => {
   bar.className = 'update';
   bar.setAttribute('role', 'status');
   bar.innerHTML = '<span></span><button class="primary" type="button">Yenisini yükle</button>';
-  bar.querySelector('span')!.textContent = `Yeni sürüm var (s. ${version}).`;
+  bar.querySelector('span')!.textContent = `Yeni sürüm var (V:${version}).`;
   bar.querySelector('button')!.onclick = () => void reloadToNew();
   document.body.append(bar);
 });

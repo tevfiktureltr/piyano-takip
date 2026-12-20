@@ -63,7 +63,7 @@ for (const [name, viewport] of [['ipad', { width: 1024, height: 1366 }], ['andro
     const size = statSync(path).size;
     console.log(`android: teşhis kaydı ${dl.suggestedFilename()} ${(size / 1024).toFixed(0)} KB`);
     if (head !== 'RIFF' || size < 100000) fail('teşhis kaydı geçersiz');
-    if (!(await page.locator('.version').textContent())?.startsWith('s. ')) fail('sürüm etiketi yok');
+    if (!(await page.locator('.version').textContent())?.startsWith('V:')) fail('sürüm etiketi yok');
   }
   // Yatay görünüm: iki sayfa yan yana.
   await page.setViewportSize({ width: viewport.height, height: viewport.width });

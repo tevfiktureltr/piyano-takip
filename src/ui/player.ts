@@ -31,7 +31,7 @@ export function mountPlayer(
         <button class="ghost" id="back" aria-label="Kitaplığa dön">‹ Kitaplık</button>
         <h1 class="title"></h1>
         <span class="status" id="status" aria-live="polite"></span>
-        <span class="version">s. ${__APP_VERSION__}</span>
+        <span class="version" title="${__APP_BUILD__}">V:${__APP_VERSION__}</span>
         <label class="rec" title="Başlat ile Durdur arasında duyulan sesi kaydedip dosya olarak indirir">
           <input type="checkbox" id="rec"> Teşhis kaydı
         </label>
@@ -347,7 +347,7 @@ export function mountPlayer(
     const a = document.createElement('a');
     const stamp = new Date().toLocaleString('sv').replace(/[: ]/g, '-');
     a.href = URL.createObjectURL(blob);
-    a.download = `piyano-takip-${__APP_VERSION__}-${stamp}.wav`;
+    a.download = `piyano-takip-V${__APP_VERSION__}-${__APP_BUILD__}-${stamp}.wav`;
     document.body.append(a);
     a.click();
     a.remove();

@@ -70,3 +70,4 @@ button:focus-visible, label:focus-within { outline: 3px solid var(--accent); out
   display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-radius: 14px;
   background: #16202c; color: #eef2f7; box-shadow: 0 4px 18px rgba(0,0,0,.3); font-size: 16px; }
 body:has(.running) .update { display: none; }
+.lib-version { font-size: 13px; margin-top: -18px !important; }
