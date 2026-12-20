@@ -11,3 +11,4 @@ Karar: Pencere içinde cezalı atlama (geri 3 s, ileri 2 s), unutma 0,985 — 5.
 Karar: Sessizlikte, 2 s içinde notada es varsa duraklama sayılmaz (es ölçüleri için).
 Karar: Sayfa çevirme "son satıra gelince" yerine yarım sayfa çevirme (alt yarıya geçince üst yarıya sonraki sayfa gelir) — vokal kaydında son satır kuralı yalnız 0,1 s önce tetikleniyordu. Yanlışsa maliyeti: Tevfik tam sayfa çevirmeyi tercih ederse arayüzde küçük bir değişiklik.
 Görev 7: kod tamamlandı (tsc temiz). Karar: Playwright sahte mikrofon testi Görev 9'a taşındı (arayüz olmadan sınanamıyor). Karar: Başlat'ta 1,5 s ortam ölçümüyle sessizlik eşiği ayarı (sabit eşik odaya göre yanlış olabilir).
+Görev 8: tamamlandı (vitest src/store → 3 passed)
