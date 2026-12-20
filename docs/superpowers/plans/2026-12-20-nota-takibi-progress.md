@@ -17,3 +17,4 @@ Karar: Yarım çevirmede ayırma çizgisi sabit %50 yerine çalınan satırın �
 Karar: Sayfa ileri/geri düğmeleri yalnız dururken görünür (çalarken dokunmatik karışıklığı önlemek için).
 Görev 10: kod tamamlandı (manifest 3 simge, sw kayıtlı; e2e TAMAM; vitest tümü geçti). Yayın: push + Pages ayarı bekliyor.
 Yayın: main gönderildi (74f5bf8 sonrası); Pages iş akışında build başarılı, deploy Pages kapalı olduğu için başarısız — Tevfik'in Settings → Pages → Source: GitHub Actions ayarı bekleniyor. API ile açma denemesi proxy tarafından reddedildi.
+Yayın: Pages açıldı, iş akışı yeniden çalıştırıldı → build ve deploy başarılı. Canlı adres bu ortamdan açılamadı (ağ izni yok); aynı derleme yerelde e2e ile sınandı.
