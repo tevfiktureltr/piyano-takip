@@ -31,6 +31,10 @@ export function mountPlayer(
         <button class="ghost" id="back" aria-label="Kitaplığa dön">‹ Kitaplık</button>
         <h1 class="title"></h1>
         <span class="status" id="status" aria-live="polite"></span>
+        <span class="version">s. ${__APP_VERSION__}</span>
+        <label class="rec" title="Başlat ile Durdur arasında duyulan sesi kaydedip dosya olarak indirir">
+          <input type="checkbox" id="rec"> Teşhis kaydı
+        </label>
         <button class="primary" id="toggle">Başlat</button>
       </header>
       <main class="stage" id="stage"></main>
@@ -46,6 +50,7 @@ export function mountPlayer(
   const stage = $<HTMLElement>('stage');
   const status = $<HTMLElement>('status');
   const toggle = $<HTMLButtonElement>('toggle');
+  const rec = $<HTMLInputElement>('rec');
   const notice = $<HTMLElement>('notice');
 
   const probe = new Image();
@@ -251,7 +256,7 @@ export function mountPlayer(
         if (!follower) return;
         const pos = follower.update(f);
         setMeasure(measureIndexAt(score, pos.beat));
-      });
+      }, rec.checked);
     } catch (e) {
       toggle.disabled = false;
       if (e instanceof MicError && e.kind === 'denied') {
@@ -277,6 +282,8 @@ export function mountPlayer(
 
   function stop() {
     running = false;
+    const wav = mic?.recording();
+    if (wav) download(wav);
     mic?.stop();
     mic = null;
     follower = null;
@@ -285,6 +292,18 @@ export function mountPlayer(
     toggle.textContent = 'Başlat';
     root.querySelector('.player')!.classList.remove('running');
     setStatus('');
+  }
+
+  function download(blob: Blob) {
+    const a = document.createElement('a');
+    const stamp = new Date().toLocaleString('sv').replace(/[: ]/g, '-');
+    a.href = URL.createObjectURL(blob);
+    a.download = `piyano-takip-${__APP_VERSION__}-${stamp}.wav`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    showNotice('Teşhis kaydı indirildi (İndirilenler klasörü). Bu dosyayı Claude\'a gönderebilirsiniz.');
   }
 
   toggle.onclick = () => (running ? stop() : void start());

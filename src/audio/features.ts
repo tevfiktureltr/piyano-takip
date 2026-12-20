@@ -9,6 +9,9 @@ export const PITCH_HI = 96;
 export const PITCHES = PITCH_HI - PITCH_LO + 1;
 export const DEFAULT_SILENCE_RMS = 0.004;
 const ONSET_MIN = 0.5; // yarım ses akısının "yeni basılan tuş" sayılma eşiği (log birimi)
+const ATTACK_MIN_LEVEL = 0.3; // yeni tuş, gürültü izinin en az bu kadar üstünde olmalı
+const NOISE_MARGIN = 0.25; // gürültü izine eklenen pay (log birimi)
+const TONAL_MIN = 0.5; // gürültü düşüldükten sonra kalan toplam perde enerjisi bunun altındaysa sessizlik
 
 export type Frame = {
   chroma: Float32Array; // 12 perde sınıfı, birim uzunlukta (sessizse sıfır)
@@ -77,6 +80,29 @@ export class FeatureExtractor {
   private prevPitch = new Float32Array(PITCHES);
   /** Bunun altındaki ses düzeyi sessizlik sayılır; ortam gürültüsüne göre ayarlanabilir. */
   silenceRms = DEFAULT_SILENCE_RMS;
+  /** Odanın uğultusunun her yarım sesteki düzeyi (log birimi); canlı sesten düşülür. */
+  noiseFloor = new Float32Array(PITCHES);
+  private capture: { pitch: Float32Array[]; rms: number[] } | null = null;
+
+  /** Ortam gürültüsünü ölçmeye başlar (bu sırada piyano çalınmamalı). */
+  startNoiseCapture() {
+    this.capture = { pitch: [], rms: [] };
+  }
+
+  /** Ölçümü bitirir; sessizlik eşiğini ve gürültü izini ayarlar. Eşiği döndürür. */
+  endNoiseCapture(): number {
+    const c = this.capture;
+    this.capture = null;
+    if (!c || !c.rms.length) return this.silenceRms;
+    const pct = (xs: number[], q: number) => {
+      const v = [...xs].sort((a, b) => a - b);
+      return v[Math.min(v.length - 1, Math.floor(v.length * q))];
+    };
+    // Gürültünün üst %90'lık değerinin 2,5 katı; çok sessiz odada en az 0,002, en çok 0,015.
+    this.silenceRms = Math.min(0.015, Math.max(0.002, pct(c.rms, 0.9) * 2.5));
+    for (let p = 0; p < PITCHES; p++) this.noiseFloor[p] = pct(c.pitch.map(v => v[p]), 0.9) + NOISE_MARGIN;
+    return this.silenceRms;
+  }
 
   constructor(readonly sampleRate: number) {
     this.frameSec = HOP / sampleRate;
@@ -136,15 +162,23 @@ export class FeatureExtractor {
     const pitch = new Float32Array(PITCHES);
     const attack = new Float32Array(PITCHES);
     const chroma = new Float32Array(12);
+    let tonal = 0;
     for (let p = 0; p < PITCHES; p++) {
-      const lg = Math.log1p(1000 * peak[p]);
-      pitch[p] = lg;
+      const raw = Math.log1p(1000 * peak[p]);
+      pitch[p] = raw;
+      const lg = Math.max(0, raw - this.noiseFloor[p]);
+      tonal += lg;
       chroma[(PITCH_LO + p) % 12] += lg;
       const d = lg - this.prevPitch[p];
-      attack[p] = d > ONSET_MIN ? d : 0;
+      attack[p] = d > ONSET_MIN && lg > ATTACK_MIN_LEVEL ? d : 0;
+      this.prevPitch[p] = lg;
     }
-    this.prevPitch.set(pitch);
-    const voiced = rms > this.silenceRms;
+    if (this.capture) {
+      this.capture.pitch.push(pitch.slice());
+      this.capture.rms.push(rms);
+    }
+    for (let p = 0; p < PITCHES; p++) pitch[p] = Math.max(0, pitch[p] - this.noiseFloor[p]);
+    const voiced = rms > this.silenceRms && tonal > TONAL_MIN;
     if (!voiced) {
       pitch.fill(0);
       chroma.fill(0);

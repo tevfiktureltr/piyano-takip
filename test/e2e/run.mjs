@@ -20,7 +20,7 @@ const browser = await chromium.launch({
 const fail = msg => { console.error('BAŞARISIZ:', msg); process.exitCode = 1; };
 
 for (const [name, viewport] of [['ipad', { width: 1024, height: 1366 }], ['android', { width: 800, height: 1280 }]]) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, permissions: ['microphone'] });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, permissions: ['microphone'], acceptDownloads: true });
   const page = await ctx.newPage();
   page.on('pageerror', e => fail(`${name} sayfa hatası: ${e.message}`));
   await page.goto(URL_);
@@ -49,6 +49,21 @@ for (const [name, viewport] of [['ipad', { width: 1024, height: 1366 }], ['andro
     await page.screenshot({ path: `${OUT}/${name}-sayfa3.png` });
     // Dokunarak düzeltme: 1. sayfadaki ölçüye değil, şu anki sayfada ilk ölçüye dokun.
     await page.getByRole('button', { name: 'Durdur' }).click();
+  }
+  if (name === 'android') {
+    // Teşhis kaydı: Başlat–Durdur arası ses WAV olarak iner.
+    await page.locator('#rec').check();
+    await page.getByRole('button', { name: 'Başlat' }).click();
+    await page.getByText('Dinleniyor', { exact: true }).waitFor({ timeout: 10000 });
+    await page.waitForTimeout(3000);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Durdur' }).click()]);
+    const path = await dl.path();
+    const { statSync, readFileSync } = await import('node:fs');
+    const head = readFileSync(path).subarray(0, 4).toString();
+    const size = statSync(path).size;
+    console.log(`android: teşhis kaydı ${dl.suggestedFilename()} ${(size / 1024).toFixed(0)} KB`);
+    if (head !== 'RIFF' || size < 100000) fail('teşhis kaydı geçersiz');
+    if (!(await page.locator('.version').textContent())?.startsWith('s. ')) fail('sürüm etiketi yok');
   }
   // Yatay görünüm: iki sayfa yan yana.
   await page.setViewportSize({ width: viewport.height, height: viewport.width });

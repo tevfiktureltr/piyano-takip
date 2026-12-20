@@ -74,7 +74,7 @@ def voice_notes(mxl, score):
 
 
 def render(score, mxl, out_dir, name, kind="nominal", pauses=None, vocal=False, noise=0.0, seed=1,
-           reverb=0.0, detune_cents=0.0):
+           reverb=0.0, detune_cents=0.0, hum_lead=False):
     rnd = random.Random(seed)
     beats, secs = warp(score, kind, pauses or {})
     to_sec = lambda b: float(np.interp(b, beats, secs))
@@ -139,6 +139,14 @@ def render(score, mxl, out_dir, name, kind="nominal", pauses=None, vocal=False, 
         src = np.arange(0, len(data) - 1, ratio)
         data = np.interp(src, np.arange(len(data)), data).astype(np.float32)
         stretch = 1 / ratio
+    if hum_lead:
+        # Gerçek oda: uğultu (50 Hz şebeke harmonikleri, 120 Hz fan) ve otomatik kazanç gibi
+        # yavaşça dalgalanan geniş bant gürültü. Çalma başlamadan önce de sürer.
+        rng = np.random.default_rng(seed + 7)
+        t = np.arange(len(data)) / SR
+        tone = sum(a * np.sin(2 * np.pi * f * t) for f, a in ((50, 0.004), (100, 0.003), (150, 0.002), (120, 0.003), (240, 0.0015)))
+        pump = 1 + 0.5 * np.sin(2 * np.pi * 0.4 * t) + 0.3 * np.sin(2 * np.pi * 1.3 * t)
+        data = data + (tone + 0.004 * rng.standard_normal(len(data)) * pump).astype(np.float32)
     if noise:
         rng = np.random.default_rng(seed)
         white = rng.standard_normal(len(data)).astype(np.float32)
@@ -170,6 +178,8 @@ SCENARIOS = {
     "room": dict(kind="rubato", reverb=1.2, detune_cents=25, noise=0.006),
     # Başlat'a basıldıktan sonra 8 s yalnız yüksek oda uğultusu, sonra çalma.
     "hum": dict(kind="rubato", pauses={0.001: 8.0}, noise=0.02),
+    # Uğultu + dalgalanan gürültü; Başlat'tan sonra 10 s çalınmaz.
+    "hum2": dict(kind="rubato", pauses={0.001: 10.0}, hum_lead=True),
 }
 
 

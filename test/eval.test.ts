@@ -10,7 +10,9 @@ import { readWav } from './wav';
 
 const DIR = new URL('./fixtures/', import.meta.url);
 const SCORE = new URL('../data/i-have-nothing/score.json', import.meta.url);
-const SCENARIOS = ['nominal', 'slow', 'fast', 'rubato', 'pause', 'vocal', 'noise', 'room', 'hum'];
+const SCENARIOS = ['nominal', 'slow', 'fast', 'rubato', 'pause', 'vocal', 'noise', 'room', 'hum', 'hum2'];
+// Başında çalınmayan süre olan kayıtlarda, uygulamadaki gibi önce 1,5 s ortam ölçülür.
+const CALIBRATE = new Set(['hum', 'hum2']);
 
 function interp(xs: number[], ys: number[], x: number) {
   if (x <= xs[0]) return ys[0];
@@ -30,7 +32,14 @@ export function run(score: Score, name: string, opt: Partial<FollowerOptions> = 
   let total = 0;
   const lags: number[] = [];
   const reached = new Map<number, number>(); // ölçü dizini → takibin ilk ulaştığı saniye
-  for (let i = 0; i < data.length; i += 128) {
+  let i0 = 0;
+  if (CALIBRATE.has(name)) {
+    fx.startNoiseCapture();
+    i0 = Math.round(1.5 * sampleRate);
+    fx.push(data.subarray(0, i0));
+    fx.endNoiseCapture();
+  }
+  for (let i = i0; i < data.length; i += 128) {
     for (const f of fx.push(data.subarray(i, i + 128))) {
       const pos = fol.update(f);
       const tb = interp(truth.times, truth.beats, f.time);
