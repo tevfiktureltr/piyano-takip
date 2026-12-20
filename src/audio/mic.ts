@@ -19,17 +19,20 @@ export async function startMic(onFrame: (f: Frame) => void): Promise<Mic> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new MicError('unsupported', 'Bu tarayıcı mikrofona erişemiyor. Sayfa HTTPS üzerinden açılmalı.');
   }
+  // iPad Safari ses motorunu yalnız doğrudan bir dokunmanın içinde açar: önce onu kur.
+  const ctx = new AudioContext({ latencyHint: 'interactive' });
+  const resumed = ctx.resume();
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
     });
   } catch (e) {
+    void ctx.close();
     const denied = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
     throw new MicError(denied ? 'denied' : 'other', String(e));
   }
-  const ctx = new AudioContext({ latencyHint: 'interactive' });
-  await ctx.resume();
+  await resumed;
   await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}worklet.js`);
   const src = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, 'tap', { numberOfInputs: 1, numberOfOutputs: 0 });
