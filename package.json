@@ -20,5 +20,5 @@
   "dependencies": {
     "fflate": "^0.8.4"
   },
-  "appVersion": "0.05"
+  "appVersion": "0.06"
 }

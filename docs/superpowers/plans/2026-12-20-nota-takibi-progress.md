@@ -21,3 +21,8 @@ Yayın: Pages açıldı, iş akışı yeniden çalıştırıldı → build ve de
 Düzeltme: oda uğultusunda kendi kendine ilerleme (Tevfik'in ilk gerçek denemesi). İlk tuş vuruşuna kadar konum donuk; son 1,5 s'de vuruş yoksa ilerleme eğilimi kaldırılır. Yeni 'hum' senaryosu (8 s uğultu + rubato) → ±1 ölçü %98,1; diğer 8 senaryo değişmedi; e2e TAMAM.
 Düzeltme 2: Samsung tablette hâlâ kendi kendine ilerleme bildirildi. Ortam ölçümünde perde başına gürültü izi çıkarılıp canlı sesten düşülüyor; tuş vuruşu gürültü izinin üstünde olmalı. Yeni 'hum2' (şebeke/fan uğultusu + dalgalanan gürültü, 10 s) — önceki sürüm de geçiyor (%99,7), yani tabletteki durum burada yeniden üretilemedi. Üst çubukta sürüm etiketi ve Başlat–Durdur arası WAV indiren teşhis kaydı eklendi; e2e TAMAM, 10 senaryo geçti.
 İstekler: satır çerçevesi (içi boş), yan sayfa düğmeleri + kaydırma + pedal tuşları (yatayda 2 sayfa), çalarken de sayfa çevirme; yeni sürüm uyarısı + 'Yenisini yükle' (version.json, 5 dk'da bir), service worker sayfayı her seferinde sunucuya sorar. e2e TAMAM.
+
+## V:0.06 — dikeyde ilk sayfa
+- Hata: kapaklı 1. sayfada tek satır (ö1–2) alt yarıda olduğu için yarım çevirme açılışta tetikleniyor, kapak yerine 2. sayfanın üstü görünüyordu.
+- Karar: yarım çevirme hiçbir zaman sayfanın ilk ölçüsünde başlamaz; o durumda sayfanın ikinci ölçüsü kullanılır (1. sayfada ö2). Tek ölçülü sayfada yarım çevirme yok.
+- Eval ölçütü: tetik ölçüsü sayfanın son ölçüsüyse, o ölçü bitmeden ulaşılması yeterli. Tüm senaryolar geçti (1. sayfa 4–9 sn önce).

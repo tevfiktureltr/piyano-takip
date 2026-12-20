@@ -58,7 +58,9 @@ export function run(score: Score, name: string, opt: Partial<FollowerOptions> = 
   const turns = score.pages.slice(0, -1).map((_, p) => {
     const ti = turnIndex(score, p);
     const lastIdx = score.measures.map((m, i) => (m.page === p ? i : -1)).filter(i => i >= 0).pop()!;
-    const lastStart = truth.times[truth.beats.findIndex(b => b >= score.measures[lastIdx].start)];
+    // Çevirme sayfanın son ölçüsünde başlıyorsa (kapaklı ilk sayfa) o ölçü bitmeden ulaşılması yeterli.
+    const deadline = ti === lastIdx ? score.measures[lastIdx + 1].start : score.measures[lastIdx].start;
+    const lastStart = truth.times[truth.beats.findIndex(b => b >= deadline)];
     const got = reached.get(ti) ?? Infinity;
     return { page: p + 1, early: lastStart - got };
   });
