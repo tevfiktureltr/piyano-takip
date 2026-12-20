@@ -15,3 +15,4 @@ Görev 8: tamamlandı (vitest src/store → 3 passed)
 Görev 9: tamamlandı (node test/e2e/run.mjs → e2e: TAMAM; iPad 1024×1366 ve Android 800×1280: paket yükleme, yenileme sonrası kalıcılık, sahte mikrofonla gerçek zamanlı takip 8. ölçüye 31,7 s'de, yarım çevirme, 3. sayfaya geçiş, yatayda iki sayfa, dokunarak ölçü seçme). Görev 7'nin sahte mikrofon testi burada yapıldı.
 Karar: Yarım çevirmede ayırma çizgisi sabit %50 yerine çalınan satırın üst sınırı; sonraki sayfadan yalnız tamamı sığan satırlar gösterilir — %50 çizgisi satırı kesiyordu.
 Karar: Sayfa ileri/geri düğmeleri yalnız dururken görünür (çalarken dokunmatik karışıklığı önlemek için).
+Görev 10: kod tamamlandı (manifest 3 simge, sw kayıtlı; e2e TAMAM; vitest tümü geçti). Yayın: push + Pages ayarı bekliyor.
