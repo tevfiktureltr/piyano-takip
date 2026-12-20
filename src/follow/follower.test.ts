@@ -70,4 +70,27 @@ describe('Follower', () => {
     for (let k = 0; k < 100; k++) beat = f.update(silence).beat;
     expect(beat).toBe(0);
   });
+
+  it('çalınmadan önce oda uğultusunda (ses var, tuş vuruşu yok) konum kıpırdamaz', () => {
+    const f = new Follower(tpl);
+    let seed2 = 3;
+    const r = () => (seed2 = (seed2 * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let beat = 0;
+    for (let k = 0; k < 400; k++) {
+      const pitch = new Float32Array(61).map(() => 0.5 + 0.5 * r());
+      const n = Math.hypot(...pitch);
+      beat = f.update({ pitch: pitch.map(v => v / n), attack: new Float32Array(61), voiced: true }).beat;
+    }
+    expect(beat).toBe(0);
+  });
+
+  it('çalma başladıktan sonra uğultuda konum öne kaçmaz', () => {
+    const f = new Follower(tpl);
+    for (let i = 0; i < 200; i++) f.update(asLive(i));
+    const before = f.update(asLive(200)).beat;
+    const hum = new Float32Array(61).fill(1 / Math.sqrt(61));
+    let beat = before;
+    for (let k = 0; k < 300; k++) beat = f.update({ pitch: hum, attack: new Float32Array(61), voiced: true }).beat;
+    expect(beat - before).toBeLessThan(1);
+  });
 });

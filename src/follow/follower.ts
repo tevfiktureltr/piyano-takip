@@ -23,6 +23,8 @@ export type FollowerOptions = {
   restLookSec: number; // sessizlikte, bu kadar ileride es varsa duraklama sayılmaz
   backHoldFrames: number; // geri gitmeyi kabul etmeden önce beklenecek kare
   attackWeight: number; // nota başlangıcı eşleşmesinin maliyetteki payı
+  activeSec: number; // son tuş vuruşundan bu kadar süre sonrasına kadar "çalıyor" sayılır
+  idleStepPenalty: number; // çalmıyorken ilerlemenin ek maliyeti (yerinde kalmak tercih edilir)
 };
 
 export const DEFAULTS: FollowerOptions = {
@@ -37,6 +39,8 @@ export const DEFAULTS: FollowerOptions = {
   restLookSec: 2,
   backHoldFrames: 15,
   attackWeight: 0.35,
+  activeSec: 1.5,
+  idleStepPenalty: 0.03,
 };
 
 export class Follower {
@@ -54,6 +58,9 @@ export class Follower {
   private restLook: number;
   private jumpBack: number;
   private jumpAhead: number;
+  private activeFrames: number;
+  private sinceAttack = Infinity;
+  private started = false;
 
   constructor(private tpl: Template, opt: Partial<FollowerOptions> = {}) {
     this.opt = { ...DEFAULTS, ...opt };
@@ -65,6 +72,7 @@ export class Follower {
     this.restLook = Math.round(this.opt.restLookSec / tpl.frameSec);
     this.jumpBack = Math.round(this.opt.jumpBackSec / tpl.frameSec);
     this.jumpAhead = Math.round(this.opt.jumpAheadSec / tpl.frameSec);
+    this.activeFrames = Math.round(this.opt.activeSec / tpl.frameSec);
     this.reset(0);
   }
 
@@ -109,10 +117,23 @@ export class Follower {
   }
 
   update(x: LiveFrame): Position {
+    const hit = x.voiced && hasAny(x.attack);
+    this.sinceAttack = hit ? 0 : this.sinceAttack + 1;
+    // İlk tuş vuruşu duyulana kadar (odadaki uğultu, konuşma) konum kıpırdamaz.
+    if (!this.started) {
+      if (!hit) return this.position();
+      this.started = true;
+    }
     // Piyanist susuyor ve notada yakında es yoksa bu bir duraklamadır: konum beklenir.
     if (!x.voiced && !this.restAhead()) return this.position();
 
     const { D, next, opt, lo, hi } = this;
+    // Yakın zamanda tuş vuruşu yoksa "nominal tempoda ilerle" eğilimi kaldırılır:
+    // konum ancak duyulan ses ilerisine gerçekten daha iyi uyuyorsa ilerler.
+    const active = this.sinceAttack <= this.activeFrames;
+    const stayPen = active ? opt.stayPenalty : 0;
+    const stepPen = active ? 0 : opt.idleStepPenalty;
+    const skipPen = active ? opt.skipPenalty : opt.skipPenalty + 2 * opt.idleStepPenalty;
     let minPrev = Infinity;
     for (let j = lo; j <= hi; j++) if (D[j] < minPrev) minPrev = D[j];
     const jump = minPrev + opt.jumpPenalty;
@@ -120,9 +141,9 @@ export class Follower {
     let minV = Infinity;
     let minJ = this.best;
     for (let j = lo; j <= hi; j++) {
-      const stay = D[j] + opt.stayPenalty;
-      const step = j - 1 >= lo ? D[j - 1] : Infinity;
-      const skip = j - 2 >= lo ? D[j - 2] + opt.skipPenalty : Infinity;
+      const stay = D[j] + stayPen;
+      const step = j - 1 >= lo ? D[j - 1] + stepPen : Infinity;
+      const skip = j - 2 >= lo ? D[j - 2] + skipPen : Infinity;
       const canJump = j >= this.best - this.jumpBack && j <= this.best + this.jumpAhead;
       const prev = Math.min(stay, step, skip, canJump ? jump : Infinity);
       const v = opt.forget * prev + this.cost(x, j);

@@ -10,7 +10,7 @@ import { readWav } from './wav';
 
 const DIR = new URL('./fixtures/', import.meta.url);
 const SCORE = new URL('../data/i-have-nothing/score.json', import.meta.url);
-const SCENARIOS = ['nominal', 'slow', 'fast', 'rubato', 'pause', 'vocal', 'noise', 'room'];
+const SCENARIOS = ['nominal', 'slow', 'fast', 'rubato', 'pause', 'vocal', 'noise', 'room', 'hum'];
 
 function interp(xs: number[], ys: number[], x: number) {
   if (x <= xs[0]) return ys[0];

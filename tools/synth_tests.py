@@ -168,6 +168,8 @@ SCENARIOS = {
     "vocal": dict(kind="rubato", vocal=True),
     "noise": dict(kind="nominal", noise=0.01),
     "room": dict(kind="rubato", reverb=1.2, detune_cents=25, noise=0.006),
+    # Başlat'a basıldıktan sonra 8 s yalnız yüksek oda uğultusu, sonra çalma.
+    "hum": dict(kind="rubato", pauses={0.001: 8.0}, noise=0.02),
 }
 
 
