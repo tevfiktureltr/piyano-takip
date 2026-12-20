@@ -37,7 +37,11 @@ export function mountPlayer(
         </label>
         <button class="primary" id="toggle">Başlat</button>
       </header>
-      <main class="stage" id="stage"></main>
+      <div class="stage-wrap">
+        <main class="stage" id="stage"></main>
+        <button class="side prev" id="sideprev" aria-label="Önceki sayfa">‹</button>
+        <button class="side next" id="sidenext" aria-label="Sonraki sayfa">›</button>
+      </div>
       <nav class="pager" id="pager">
         <button class="ghost" id="prev" aria-label="Önceki sayfa">‹</button>
         <span id="pageno"></span>
@@ -160,7 +164,12 @@ export function mountPlayer(
       const onThis = Number(sheet.dataset.page) === m.page;
       box.hidden = !onThis;
       if (!onThis) return;
-      const [x, y, w, h] = m.box;
+      // Çalınan ölçünün bulunduğu satırın tamamı çerçevelenir.
+      const row = score.measures.filter(o => o.page === m.page && Math.abs(o.box[1] - m.box[1]) < 1e-4);
+      const x = Math.min(...row.map(o => o.box[0]));
+      const right = Math.max(...row.map(o => o.box[0] + o.box[2]));
+      const [, y, , h] = m.box;
+      const w = right - x;
       box.style.left = `${x * 100}%`;
       box.style.top = `${y * 100}%`;
       box.style.width = `${w * 100}%`;
@@ -191,6 +200,10 @@ export function mountPlayer(
 
   // Ölçüye dokununca takip oradan devam eder (çalarken de, dururken de).
   stage.addEventListener('click', e => {
+    if (swiped) {
+      swiped = false;
+      return;
+    }
     const sheet = (e.target as HTMLElement).closest<HTMLElement>('.sheet');
     if (!sheet || !view) return;
     const r = sheet.getBoundingClientRect();
@@ -223,8 +236,13 @@ export function mountPlayer(
     return best;
   }
 
-  function goPage(delta: number) {
-    const page = Math.max(0, Math.min(score.pages.length - 1, score.measures[cur].page + delta));
+  function goPage(dir: number) {
+    // Yatayda iki sayfa birden çevrilir (soldaki sayfadan itibaren).
+    const from = view?.mode === 'landscape' ? view.pages[0] : score.measures[cur].page;
+    const step = view?.mode === 'landscape' ? 2 : 1;
+    const last = score.pages.length - 1;
+    const page = Math.max(0, Math.min(last, from + dir * step));
+    if (page === score.measures[cur].page && view?.mode !== 'landscape') return;
     const i = score.measures.findIndex(m => m.page === page);
     if (i < 0) return;
     cur = i;
@@ -234,6 +252,37 @@ export function mountPlayer(
   }
   $<HTMLButtonElement>('prev').onclick = () => goPage(-1);
   $<HTMLButtonElement>('next').onclick = () => goPage(1);
+  $<HTMLButtonElement>('sideprev').onclick = () => goPage(-1);
+  $<HTMLButtonElement>('sidenext').onclick = () => goPage(1);
+
+  // Kaydırma: sayfayı sola/sağa çekmek sayfa çevirir.
+  let swipe: { x: number; y: number; id: number } | null = null;
+  let swiped = false;
+  stage.addEventListener('pointerdown', e => {
+    swipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    swiped = false;
+  });
+  stage.addEventListener('pointerup', e => {
+    if (!swipe || swipe.id !== e.pointerId) return;
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+      swiped = true;
+      goPage(dx < 0 ? 1 : -1);
+    }
+  });
+  stage.addEventListener('pointercancel', () => (swipe = null));
+
+  // Klavye ve Bluetooth sayfa çevirme pedalları (ok, Page Up/Down, boşluk).
+  const onKey = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest?.('button, input, label')) return;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) goPage(1);
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) goPage(-1);
+    else return;
+    e.preventDefault();
+  };
+  addEventListener('keydown', onKey);
 
   async function acquireWake() {
     try {
@@ -321,6 +370,7 @@ export function mountPlayer(
   function destroy() {
     stop();
     removeEventListener('resize', onResize);
+    removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisible);
     if (raf) cancelAnimationFrame(raf);
     urls.forEach(u => URL.revokeObjectURL(u));

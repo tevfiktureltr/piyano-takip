@@ -70,6 +70,21 @@ for (const [name, viewport] of [['ipad', { width: 1024, height: 1366 }], ['andro
   await page.waitForTimeout(300);
   if ((await page.locator('.sheet').count()) !== 2) fail(`${name}: yatayda iki sayfa yok`);
   await page.screenshot({ path: `${OUT}/${name}-yatay.png` });
+  // Sayfa çevirme: yan düğme iki sayfa ileri, sağa kaydırma geri.
+  const before = (await page.locator('#pageno').textContent()).trim();
+  await page.locator('#sidenext').click();
+  const after = (await page.locator('#pageno').textContent()).trim();
+  const sheetBox = await page.locator('.sheet').first().boundingBox();
+  await page.mouse.move(sheetBox.x + sheetBox.width * 0.3, sheetBox.y + sheetBox.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(sheetBox.x + sheetBox.width * 0.9, sheetBox.y + sheetBox.height * 0.52, { steps: 5 });
+  await page.mouse.up();
+  const back = (await page.locator('#pageno').textContent()).trim();
+  console.log(`${name}: sayfalar ${before} → yan düğme ${after} → kaydırma ${back}`);
+  if (after === before || back !== before) fail(`${name}: sayfa çevirme beklenen gibi değil`);
+  await page.keyboard.press('PageDown');
+  if ((await page.locator('#pageno').textContent()).trim() !== after) fail(`${name}: pedal tuşu çalışmadı`);
+  await page.keyboard.press('PageUp');
   // Ölçüye dokunma: yataydaki sağ sayfanın ilk ölçüsüne dokun.
   const right = page.locator('.sheet').nth(1);
   const box = await right.boundingBox();
