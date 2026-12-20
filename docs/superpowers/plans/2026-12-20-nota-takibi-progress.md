@@ -1,3 +1,4 @@
 # İlerleme: docs/superpowers/plans/2026-12-20-nota-takibi.md
 
 Görev 1: tamamlandı (npm run build → dist/index.html oluştu; test yok)
+Görev 2: tamamlandı (pytest tools → 4 passed; paket data/i-have-nothing.zip, 1,0 MB). Karar: 5. ölçü notada tam es; test beklentisi düzeltildi — notadan doğrulandı.
