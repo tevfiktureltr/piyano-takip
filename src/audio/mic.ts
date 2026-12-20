@@ -54,7 +54,7 @@ export async function startMic(onFrame: (f: Frame) => void): Promise<Mic> {
       measuring = null;
       // Gürültünün üst %80'lik değerinin 2,5 katı; çok sessiz odada en az 0,002.
       const noise = vals.length ? vals[Math.floor(vals.length * 0.8)] : 0;
-      fx.silenceRms = Math.min(0.03, Math.max(0.002, noise * 2.5));
+      fx.silenceRms = Math.min(0.015, Math.max(0.002, noise * 2.5));
       return fx.silenceRms;
     },
     stop() {

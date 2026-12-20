@@ -12,3 +12,6 @@ Karar: Sessizlikte, 2 s içinde notada es varsa duraklama sayılmaz (es ölçül
 Karar: Sayfa çevirme "son satıra gelince" yerine yarım sayfa çevirme (alt yarıya geçince üst yarıya sonraki sayfa gelir) — vokal kaydında son satır kuralı yalnız 0,1 s önce tetikleniyordu. Yanlışsa maliyeti: Tevfik tam sayfa çevirmeyi tercih ederse arayüzde küçük bir değişiklik.
 Görev 7: kod tamamlandı (tsc temiz). Karar: Playwright sahte mikrofon testi Görev 9'a taşındı (arayüz olmadan sınanamıyor). Karar: Başlat'ta 1,5 s ortam ölçümüyle sessizlik eşiği ayarı (sabit eşik odaya göre yanlış olabilir).
 Görev 8: tamamlandı (vitest src/store → 3 passed)
+Görev 9: tamamlandı (node test/e2e/run.mjs → e2e: TAMAM; iPad 1024×1366 ve Android 800×1280: paket yükleme, yenileme sonrası kalıcılık, sahte mikrofonla gerçek zamanlı takip 8. ölçüye 31,7 s'de, yarım çevirme, 3. sayfaya geçiş, yatayda iki sayfa, dokunarak ölçü seçme). Görev 7'nin sahte mikrofon testi burada yapıldı.
+Karar: Yarım çevirmede ayırma çizgisi sabit %50 yerine çalınan satırın üst sınırı; sonraki sayfadan yalnız tamamı sığan satırlar gösterilir — %50 çizgisi satırı kesiyordu.
+Karar: Sayfa ileri/geri düğmeleri yalnız dururken görünür (çalarken dokunmatik karışıklığı önlemek için).

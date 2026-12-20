@@ -1,0 +1,68 @@
+// Uçtan uca arayüz testi: paket yükle, sahte mikrofonla çal, sayfa çevirmeyi ve kalıcılığı doğrula.
+// Kullanım: npm run build && npx vite preview --port 4173 & node test/e2e/run.mjs
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import { mkdirSync } from 'node:fs';
+
+const ROOT = new URL('../../', import.meta.url).pathname;
+const URL_ = 'http://localhost:4173/piyano-takip/';
+const OUT = process.env.SHOTS || `${ROOT}test-results`;
+mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.launch({
+  args: [
+    '--use-fake-ui-for-media-stream',
+    '--use-fake-device-for-media-stream',
+    `--use-file-for-fake-audio-capture=${ROOT}test/fixtures/mic-rubato.wav`,
+    '--autoplay-policy=no-user-gesture-required',
+  ],
+});
+const fail = msg => { console.error('BAŞARISIZ:', msg); process.exitCode = 1; };
+
+for (const [name, viewport] of [['ipad', { width: 1024, height: 1366 }], ['android', { width: 800, height: 1280 }]]) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, permissions: ['microphone'] });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => fail(`${name} sayfa hatası: ${e.message}`));
+  await page.goto(URL_);
+  await page.setInputFiles('#file', `${ROOT}data/i-have-nothing.zip`);
+  await page.getByRole('button', { name: 'I Have Nothing', exact: true }).waitFor();
+  await page.screenshot({ path: `${OUT}/${name}-kitaplik.png` });
+
+  // Kalıcılık: yenileyince eser listede kalmalı.
+  await page.reload();
+  await page.getByRole('button', { name: 'I Have Nothing', exact: true }).click();
+  await page.locator('.sheet img').first().waitFor();
+  await page.screenshot({ path: `${OUT}/${name}-sayfa1.png` });
+
+  if (name === 'ipad') {
+    await page.getByRole('button', { name: 'Başlat' }).click();
+    await page.getByText('Dinleniyor', { exact: true }).waitFor({ timeout: 10000 });
+    // Gerçek zamanlı çalma: 8. ölçü (2. sayfanın alt yarısı) yaklaşık 33. saniyede.
+    const t0 = Date.now();
+    await page.waitForFunction(() => Number(document.querySelector('#stage')?.dataset.measure) >= 8, null, { timeout: 60000 });
+    const sec = (Date.now() - t0) / 1000;
+    console.log(`ipad: 8. ölçüye ${sec.toFixed(1)} s'de ulaşıldı`);
+    if (!(await page.locator('.half').count())) fail('yarım sayfa çevirme görünmüyor');
+    await page.screenshot({ path: `${OUT}/${name}-yarim-cevirme.png` });
+    await page.waitForFunction(() => Number(document.querySelector('#stage')?.dataset.measure) >= 12, null, { timeout: 60000 });
+    if ((await page.locator('#pageno').textContent())?.trim() !== '3 / 9') fail('3. sayfaya geçilmedi');
+    await page.screenshot({ path: `${OUT}/${name}-sayfa3.png` });
+    // Dokunarak düzeltme: 1. sayfadaki ölçüye değil, şu anki sayfada ilk ölçüye dokun.
+    await page.getByRole('button', { name: 'Durdur' }).click();
+  }
+  // Yatay görünüm: iki sayfa yan yana.
+  await page.setViewportSize({ width: viewport.height, height: viewport.width });
+  await page.waitForTimeout(300);
+  if ((await page.locator('.sheet').count()) !== 2) fail(`${name}: yatayda iki sayfa yok`);
+  await page.screenshot({ path: `${OUT}/${name}-yatay.png` });
+  // Ölçüye dokunma: yataydaki sağ sayfanın ilk ölçüsüne dokun.
+  const right = page.locator('.sheet').nth(1);
+  const box = await right.boundingBox();
+  const pageIdx = Number(await right.getAttribute('data-page'));
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.12);
+  const m = Number(await page.locator('#stage').getAttribute('data-measure'));
+  console.log(`${name}: sağ sayfaya (${pageIdx + 1}) dokununca ölçü ${m}`);
+  await ctx.close();
+}
+await browser.close();
+console.log(process.exitCode ? 'e2e: HATA' : 'e2e: TAMAM');

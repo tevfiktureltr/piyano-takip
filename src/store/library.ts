@@ -63,7 +63,7 @@ export async function importPackage(file: Blob): Promise<string> {
   const pages = score.pages.map(p => {
     const data = files[p.image];
     if (!data) throw new PackageError(`Paket içinde ${p.image} sayfası eksik.`);
-    return new Blob([data], { type: 'image/webp' });
+    return new Blob([data as Uint8Array<ArrayBuffer>], { type: 'image/webp' });
   });
   const id = slug(score.title);
   const item: Stored = { id, title: score.title, score, pages, added: Date.now() };
