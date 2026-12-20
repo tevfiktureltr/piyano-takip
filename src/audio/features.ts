@@ -7,7 +7,7 @@ export const HOP = 2048;
 export const PITCH_LO = 36;
 export const PITCH_HI = 96;
 export const PITCHES = PITCH_HI - PITCH_LO + 1;
-const SILENCE_RMS = 0.004;
+export const DEFAULT_SILENCE_RMS = 0.004;
 const ONSET_MIN = 0.5; // yarım ses akısının "yeni basılan tuş" sayılma eşiği (log birimi)
 
 export type Frame = {
@@ -75,6 +75,8 @@ export class FeatureExtractor {
   private binPitch: Int16Array; // her FFT kutusunun MIDI perdesi (-1: kullanılmaz)
   private prevLog: Float64Array;
   private prevPitch = new Float32Array(PITCHES);
+  /** Bunun altındaki ses düzeyi sessizlik sayılır; ortam gürültüsüne göre ayarlanabilir. */
+  silenceRms = DEFAULT_SILENCE_RMS;
 
   constructor(readonly sampleRate: number) {
     this.frameSec = HOP / sampleRate;
@@ -142,7 +144,7 @@ export class FeatureExtractor {
       attack[p] = d > ONSET_MIN ? d : 0;
     }
     this.prevPitch.set(pitch);
-    const voiced = rms > SILENCE_RMS;
+    const voiced = rms > this.silenceRms;
     if (!voiced) {
       pitch.fill(0);
       chroma.fill(0);

@@ -10,3 +10,4 @@ Karar: Kroma (12 boyut) yerine Do2–Do7 yarım ses özelliği (61 boyut) + nota
 Karar: Pencere içinde cezalı atlama (geri 3 s, ileri 2 s), unutma 0,985 — 5. ölçüdeki es ve benzer ölçüler (41–42, 44/46) yüzünden takılma/öne sıçrama vardı. Yanlışsa maliyeti: 2 s'den uzun atlanan pasajlarda otomatik toparlanma yok, dokunarak düzeltme gerekir.
 Karar: Sessizlikte, 2 s içinde notada es varsa duraklama sayılmaz (es ölçüleri için).
 Karar: Sayfa çevirme "son satıra gelince" yerine yarım sayfa çevirme (alt yarıya geçince üst yarıya sonraki sayfa gelir) — vokal kaydında son satır kuralı yalnız 0,1 s önce tetikleniyordu. Yanlışsa maliyeti: Tevfik tam sayfa çevirmeyi tercih ederse arayüzde küçük bir değişiklik.
+Görev 7: kod tamamlandı (tsc temiz). Karar: Playwright sahte mikrofon testi Görev 9'a taşındı (arayüz olmadan sınanamıyor). Karar: Başlat'ta 1,5 s ortam ölçümüyle sessizlik eşiği ayarı (sabit eşik odaya göre yanlış olabilir).
