@@ -16,3 +16,4 @@ Görev 9: tamamlandı (node test/e2e/run.mjs → e2e: TAMAM; iPad 1024×1366 ve 
 Karar: Yarım çevirmede ayırma çizgisi sabit %50 yerine çalınan satırın üst sınırı; sonraki sayfadan yalnız tamamı sığan satırlar gösterilir — %50 çizgisi satırı kesiyordu.
 Karar: Sayfa ileri/geri düğmeleri yalnız dururken görünür (çalarken dokunmatik karışıklığı önlemek için).
 Görev 10: kod tamamlandı (manifest 3 simge, sw kayıtlı; e2e TAMAM; vitest tümü geçti). Yayın: push + Pages ayarı bekliyor.
+Yayın: main gönderildi (74f5bf8 sonrası); Pages iş akışında build başarılı, deploy Pages kapalı olduğu için başarısız — Tevfik'in Settings → Pages → Source: GitHub Actions ayarı bekleniyor. API ile açma denemesi proxy tarafından reddedildi.
